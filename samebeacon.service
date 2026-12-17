@@ -1,0 +1,14 @@
+[Unit]
+Description=samebeacon NWS SAME to AX.25 bridge
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/opt/samebeacon
+ExecStart=/usr/bin/python3 /opt/samebeacon/samebeacon.py -c /opt/samebeacon/samebeacon.toml
+Restart=on-failure
+RestartSec=5
+User=samebeacon
+
+[Install]
+WantedBy=multi-user.target

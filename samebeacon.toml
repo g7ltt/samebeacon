@@ -1,0 +1,73 @@
+# samebeacon.toml
+# samebeacon (C) 2026 Mark Phillips, NI2O - GNU GPL v3 or later
+state_file = "/opt/samebeacon/samebeacon_state.json"
+dry_run = false            # true = log only, never transmit
+
+[log]
+level = "DEBUG"
+
+[cap]
+user_agent = "samebeacon (ni2o@arrl.net)"      # NWS requires a contact in the User-Agent
+states = ["PA", "DE", "NJ"]                    # state areas to poll (any number)
+same_codes = ["042029", "042045", "042101", "042091", "010003", "034005", "034007", "0345015"]  # county SAME/FIPS codes to keep (example: Delaware, Philadelphia, PA)
+zones = []                                     # optional zone IDs, e.g. ["NJZ001", "ANZ430"]; catches zone-only (e.g. marine) alerts
+                                               # an alert is kept if it matches a SAME code OR a zone
+poll_seconds = 120
+timeout = 15
+send_cancel = true         # send one CNCL beacon if an alert vanishes before expiry
+
+[filter]
+# All lists are optional. Empty include lists = every hazard type passes.
+include = []               # event-name substrings, case-insensitive, e.g. ["Tornado", "Flood"]
+codes_include = []         # 3-letter SAME event codes, e.g. ["TOR", "EQW", "AVW", "CAE"]
+exclude = ["Test"]         # event-name substrings to drop (exclude always wins)
+codes_exclude = ["RWT", "RMT"]         # e.g. ["RWT", "RMT"] to drop required weekly/monthly tests
+min_severity = "Unknown"   # Unknown | Minor | Moderate | Severe | Extreme
+
+[ax25]
+source = "K3MN"            # originating callsign
+dest = "WXSAME"            # AX.25 callsigns are max 6 chars + numeric SSID, so "NWS-SAME" cannot be encoded
+path = ["NI2O-9"]          # default digipeater path; may be overridden per sink
+
+[format]
+timezone = "America/New_York"
+time_format = "%d%H%M%Z"
+max_area_chars = 30
+max_info_len = 200
+# fields: {event} {code} {area} {severity} {sender} {headline} {expires} {id}
+template = "NWS {event} {area} until {expires} [{id}]"
+cancel_template = "NWS CNCL {event} {area} [{id}]"
+
+[rate]
+min_gap_seconds = 5        # pause between transmitted frames
+max_per_cycle = 5
+
+[decay]                    # interval = min(max, base * factor**times_sent)
+base_seconds = 600
+factor = 2.0
+max_seconds = 7200
+default_life_seconds = 43200
+
+[decay.base_seconds_by_severity]
+Extreme = 300
+Severe = 450
+
+[[sink]]
+name = "jnos-kiss"
+type = "kiss"
+enabled = false
+device = "/tmp/same_b"     # the pty end your app owns
+baud = 9600
+kiss_port = 0
+# path = ["NI2O-13"]       # optional per-sink override
+
+[[sink]]
+name = "jnos-axudp"
+type = "axudp"
+enabled = true
+local_address = "172.16.44.2"
+host = "44.27.17.113"
+port = 10093
+local_port = 10093         # many AXUDP peers expect matching source port
+append_crc = true
+path = ["NI2O-9"]                  # peer node handles routing
